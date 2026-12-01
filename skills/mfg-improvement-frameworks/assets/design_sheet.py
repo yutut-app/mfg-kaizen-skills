@@ -41,7 +41,29 @@ MEANS_PATTERNS = [
 TEMPLATE = """# 設計シート（<案件名>）
 
 作る成果物: <スライド / Excel の一覧 / 帳票 / 画面のイメージ / 手順シート>
-読者: <社内教材 / 先方報告 / 自分の検討メモ>
+読者: <社内教材 / 先方報告 / 自分の検討メモ / 上のどれでもない（名前を書く）>
+使ったスキルの版: <SKILL.md の metadata.version をそのまま書く>
+
+## 案件の固有語
+
+**利用者の言葉から3〜10語。** 帳票名・システム名・工程名・指標名・部署名など、
+**この案件でしか出てこない語**を書く。一般的な手法名（パレート図、QCストーリー）は固有語ではない。
+
+- <例：○○台帳>
+- <例：○○システム>
+- <例：○○工程>
+
+## 前回までの指摘と、記録
+
+| 指摘（誰が・いつ） | 改善ログに記録したか |
+|---|---|
+| <利用者 m/d「…」> | <記録済み（log_feedback.py） / 未記録 → この後に記録する> |
+
+## 読んだ参照
+
+| 参照ファイル | 章 | 何のために読んだか |
+|---|---|---|
+| <references/…> | | |
 
 ## 読んだ材料
 
@@ -290,6 +312,97 @@ def check_structure(secs, r):
     r.ok.append(f"構成: {len(data)}枚")
 
 
+def terms(secs):
+    """案件の固有語を集める。雛形の <…> は数えない。"""
+    k, body = find_section(secs, "固有語")
+    if body is None:
+        return None, None
+    out = []
+    for line in body.splitlines():
+        line = line.strip()
+        if not (line.startswith("-") or line.startswith("|")):
+            continue
+        line = line.lstrip("-|").strip()
+        for w in re.split(r"[、,，/／|\s]+", line):
+            w = w.strip("　 ")
+            if not w or w.startswith("<") or len(w) < 2:
+                continue
+            out.append(w)
+    return k, out
+
+
+def check_terms(secs, r):
+    """固有語が1つも出てこない枚を、まとめて要確認にする。落とさない。"""
+    k, ts = terms(secs)
+    if k is None:
+        r.check("案件の固有語の欄", "見出しが無い。**一般論だけの枚を見つけられない**",
+                "## 案件の固有語")
+        return
+    if not ts:
+        r.check("案件の固有語", "語が1つも書かれていない（雛形の <…> のまま）。"
+                "**利用者の言葉から3〜10語を書く**", k)
+        return
+    ck, body = find_section(secs, "構成")
+    if body is None:
+        r.ok.append(f"固有語: {len(ts)}語")
+        return
+    bare = []
+    for cells in [x for x in rows(body)[1:] if len(x) >= 5 and any(x[1:])]:
+        text = " ".join(cells[1:])
+        if not any(t in text for t in ts):
+            bare.append(cells[0] or "?")
+    if bare:
+        r.check("固有語が出てこない枚",
+                f"枚 {', '.join(bare)} に案件の固有語が1つも無い。"
+                "**一般論だけの枚になっていないか。** "
+                "用語の定義など一般論が正しい枚なら、そのままでよい", ck)
+    r.ok.append(f"固有語: {len(ts)}語 / 固有語の無い枚 {len(bare)}枚")
+
+
+def check_bookkeeping(secs, r):
+    """記録・参照・版の3欄。空欄は落とす。"""
+    k, body = find_section(secs, "前回", "記録")
+    if body is None:
+        r.fail("前回までの指摘と記録", "見出しが無い。**記録の口が1つにならない**",
+               "## 前回までの指摘と、記録")
+    else:
+        data = [x for x in rows(body)[1:]
+                if len(x) >= 2 and x[0] and not x[0].startswith("<")]
+        if not data:
+            r.fail("前回までの指摘と記録",
+                   "行が無い。前回の指摘が無いなら**「前回の指摘なし」と書く**", k)
+        else:
+            for cells in data:
+                if not cells[1] or cells[1].startswith("<"):
+                    r.fail("記録したかの欄",
+                           f"「{cells[0][:20]}」の記録の有無が空。"
+                           "**記憶に書いただけでは n を数えられない**", k)
+            r.ok.append(f"前回の指摘: {len(data)}件")
+
+    k2, body2 = find_section(secs, "読んだ参照")
+    if body2 is None:
+        r.fail("読んだ参照", "見出しが無い。**本文に書いてあるのに読まなかった件を潰せない**",
+               "## 読んだ参照")
+    else:
+        data = [x for x in rows(body2)[1:]
+                if len(x) >= 3 and x[0] and not x[0].startswith("<")]
+        if not data:
+            r.fail("読んだ参照", "行が無い。**読んだ参照ファイルと章を書く**", k2)
+        else:
+            r.ok.append(f"読んだ参照: {len(data)}件")
+
+    head = "\n".join(list(secs.values())[:1]) if secs else ""
+    if "版" not in head and "version" not in head.lower():
+        head = "\n".join(secs.values())
+    m = re.search(r"版\s*[:：]\s*(\S+)", head)
+    if not m or m.group(1).startswith("<"):
+        r.fail("使ったスキルの版",
+               "書かれていない。**どの版で作ったかが残らないと、直した効果が追えない**",
+               "冒頭の「使ったスキルの版」")
+    else:
+        r.ok.append(f"スキルの版: {m.group(1)}")
+
+
 def main(argv):
     if len(argv) == 2 and argv[1] == "--new":
         print(TEMPLATE)
@@ -306,7 +419,7 @@ def main(argv):
     secs = sections(path.read_text(encoding="utf-8"))
     r = Report()
     for fn in (check_materials, check_entry, check_ledger, check_claim,
-               check_sort, check_structure):
+               check_sort, check_structure, check_terms, check_bookkeeping):
         fn(secs, r)
 
     print(f"設計シート: {path}")
