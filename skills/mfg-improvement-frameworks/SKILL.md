@@ -101,7 +101,7 @@ metadata:
 | `references/30_qc7.md` | QC7つ道具（数値データ） | 数値の道具を使うとき |
 | `references/40_n7.md` | 新QC7つ道具（言語データ） | 言語データの道具を使うとき |
 | `references/50_standardization.md` | QC工程表・4M変更管理・なぜなぜ・ECRS | 標準化・変更管理のとき |
-| `references/60_data-design.md` | チェックシート設計・層別設計 | **データがないとき** |
+| `references/60_data-design.md` | チェックシート設計・層別設計・**指標の達成／未達の判定の設計（第10章）** | **データがないとき**／**管理指標の一覧や判定を作るとき** |
 | `references/70_cases.md` | ケースライブラリ（判断の過程） | **進め方を示すとき** |
 | `references/80_examples.md` | ケース別の見本（流れ順の図・表） | **図表を出力するとき** |
 | `references/95_audience.md` | 読者の3種と、資料に載る要素の仕分け | **資料（スライド・報告書）を作るとき必ず** |
