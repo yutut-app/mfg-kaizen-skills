@@ -391,13 +391,13 @@ def check_bookkeeping(secs, r):
         else:
             r.ok.append(f"読んだ参照: {len(data)}件")
 
-    head = "\n".join(list(secs.values())[:1]) if secs else ""
-    if "版" not in head and "version" not in head.lower():
-        head = "\n".join(secs.values())
-    m = re.search(r"版\s*[:：]\s*(\S+)", head)
-    if not m or m.group(1).startswith("<"):
+    text = "\n".join(secs.values())
+    m = re.search(r"版[^\n]*?[:：][^\n]*?(\d+\.\d+\.\d+)", text)
+    if not m:
         r.fail("使ったスキルの版",
-               "書かれていない。**どの版で作ったかが残らないと、直した効果が追えない**",
+               "**x.y.z の形で書かれていない。** ファイル名や「最新」では版にならない。"
+               "`SKILL.md` の metadata.version をそのまま写す。"
+               "どの版で作ったかが残らないと、直した効果が追えない",
                "冒頭の「使ったスキルの版」")
     else:
         r.ok.append(f"スキルの版: {m.group(1)}")
